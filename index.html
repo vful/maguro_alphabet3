@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3文字略語クイズ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .input-container-wrapper {
+            position: relative;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            min-height: 300px; /* アイコン用の高さを確保 */
+        }
+
+        .input-box { 
+            width: 70px; height: 90px; font-size: 2.5rem; text-align: center; 
+            font-weight: bold; border: 3px solid #dee2e6; border-radius: 12px; 
+            margin: 0 8px; background: white; transition: 0.2s;
+            position: relative; z-index: 1;
+        }
+        .input-active { border-color: #0d6efd; box-shadow: 0 0 10px rgba(13,110,253,0.3); }
+        
+        /* 修正：Flexboxで文字を中央に固定 */
+        .result-icon { 
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            font-size: 20rem;
+            z-index: 10;
+            display: none; /* JSでflexに変更 */
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .correct { color: rgba(25, 135, 84, 0.7); } 
+        .incorrect { color: rgba(220, 53, 69, 0.7); margin-top: -1.75rem;} /* フォントの都合で下位置にズレるため調整 */
+        
+        .keyboard { background: #f1f3f5; padding: 20px; border-radius: 15px; }
+        .key-btn { width: 11%; margin: 0.4%; height: 50px; font-weight: bold; }
+        
+        #history { height: 450px; background: #ffffff; font-family: monospace; font-size: 1.2rem; }
+        .loading-wrapper { height: 60px; display: flex; justify-content: center; align-items: center; }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-8 border-end text-center">
+            <h2 class="mb-4">3文字略語クイズ</h2>
+
+            <div class="input-container-wrapper">
+                <input type="text" id="char1" class="input-box" maxlength="1" readonly>
+                <input type="text" id="char2" class="input-box" maxlength="1" readonly>
+                <input type="text" id="char3" class="input-box" maxlength="1" readonly>
+                
+                <div id="res-correct" class="result-icon correct">○</div>
+                <div id="res-incorrect" class="result-icon incorrect">×</div>
+            </div>
+
+            <div class="mt-2">
+                <div class="loading-wrapper">
+                    <div id="loader" class="spinner-border text-primary" style="display:none;" role="status"></div>
+                </div>
+                
+                <div id="wiki-info" class="mb-3 d-none">
+                    <a id="wiki-link" href="#" target="_blank" class="fw-bold fs-4 text-success" style="text-decoration: underline;">
+                        Wikipediaに記事があります
+                    </a>
+                </div>
+
+                <button id="next-btn" class="btn btn-primary btn-lg d-none px-5 shadow">次の回答へ</button>
+            </div>
+
+            <div class="keyboard mt-4" id="kb-container">
+                <div id="alphabet-keys"></div>
+                <div class="mt-3">
+                    <button class="btn btn-outline-danger w-25 py-2 mx-1 shadow-sm" onclick="handleBackspace()">一文字消す</button>
+                    <button class="btn btn-secondary w-25 py-2 mx-1 shadow-sm" onclick="resetInput()">クリア</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="ps-3">
+                <h5 class="mb-3">回答履歴</h5>
+                <textarea id="history" class="form-control shadow-sm" readonly placeholder="履歴がここに表示されます"></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+    let currentInput = "";
+    
+    $(document).ready(function() {
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+        letters.forEach(l => {
+            $('#alphabet-keys').append(`<button class="btn btn-white border key-btn shadow-sm" onclick="handleInput('${l}')">${l}</button>`);
+        });
+        updateDisplay();
+    });
+
+    function handleInput(char) {
+        if (currentInput.length < 3) {
+            currentInput += char;
+            updateDisplay();
+            if (currentInput.length === 3) checkWikipedia();
+        }
+    }
+
+    function handleBackspace() {
+        currentInput = currentInput.slice(0, -1);
+        updateDisplay();
+    }
+
+    function resetInput() {
+        currentInput = "";
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        for (let i = 1; i <= 3; i++) {
+            const $el = $(`#char${i}`);
+            $el.val(currentInput[i-1] || "");
+            currentInput.length === i - 1 ? $el.addClass('input-active') : $el.removeClass('input-active');
+        }
+    }
+
+    function checkWikipedia() {
+        const word = currentInput;
+        $('#kb-container').addClass('pe-none opacity-50');
+        $('#loader').show();
+        $('.result-icon, #wiki-info, #next-btn').hide();
+
+        $.ajax({
+            url: `https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=${word}`,
+            success: function(data) {
+                $('#loader').hide();
+                const pageId = Object.keys(data.query.pages)[0];
+                const isCorrect = pageId !== "-1";
+
+                if (isCorrect) {
+                    // .show()ではなく.css('display','flex')で中央揃えを維持
+                    $('#res-correct').css('display', 'flex').hide().fadeIn(200);
+                    $('#wiki-link').attr('href', `https://ja.wikipedia.org/wiki/${word}`);
+                    $('#wiki-info').removeClass('d-none').show();
+                } else {
+                    $('#res-incorrect').css('display', 'flex').hide().fadeIn(200);
+                }
+
+                updateHistory(word, isCorrect);
+                $('#next-btn').removeClass('d-none').show();
+            }
+        });
+    }
+
+    function updateHistory(word, isCorrect) {
+        const emoji = isCorrect ? "✅" : "❌";
+        const currentLog = $('#history').val();
+        $('#history').val(`${emoji} ${word}\n` + currentLog);
+    }
+
+    $('#next-btn').click(function() {
+        currentInput = "";
+        updateDisplay();
+        $(this).hide();
+        $('.result-icon, #wiki-info').hide();
+        $('#kb-container').removeClass('pe-none opacity-50');
+    });
+</script>
+
+</body>
+</html>
