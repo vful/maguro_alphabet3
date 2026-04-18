@@ -43,6 +43,7 @@
         
         .keyboard { background: #f1f3f5; padding: 20px; border-radius: 15px; }
         .key-btn { width: 11%; margin: 0.4%; height: 50px; font-weight: bold; }
+        .key-btn.used { background: #ddd;}
         
         #history { height: 450px; background: #ffffff; font-family: monospace; font-size: 1.2rem; }
         .loading-wrapper { height: 60px; display: flex; justify-content: center; align-items: center; }
@@ -103,7 +104,7 @@
     $(document).ready(function() {
         const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
         letters.forEach(l => {
-            $('#alphabet-keys').append(`<button class="btn btn-white border key-btn shadow-sm" onclick="handleInput('${l}')">${l}</button>`);
+            $('#alphabet-keys').append(`<button class="btn btn-white border key-btn shadow-sm" onclick="handleInput('${l}')" id="key${l}">${l}</button>`);
         });
         updateDisplay();
     });
@@ -152,6 +153,11 @@
                     $('#res-correct').css('display', 'flex').hide().fadeIn(200);
                     $('#wiki-link').attr('href', `https://ja.wikipedia.org/wiki/${word}`);
                     $('#wiki-info').removeClass('d-none').show();
+
+                    console.log(`key${currentInput.charAt(0)}`);
+                    $(`#key${currentInput.charAt(0)}`).addClass('used');
+                    $(`#key${currentInput.charAt(1)}`).addClass('used');
+                    $(`#key${currentInput.charAt(2)}`).addClass('used');
                 } else {
                     $('#res-incorrect').css('display', 'flex').hide().fadeIn(200);
                 }
